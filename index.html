@@ -26,6 +26,27 @@
         </div>
         <br>
 
+        <div style="border: 1px solid #ccc; padding: 10px; margin-top: 10px; ">
+            <label><strong>Cubo 3D (Algoritmo del Pintor):</strong></label>
+            <button onclick="drawCube()" style="background-color: #ffd700; color: black; font-weight: bold;">Dibujar Cubo</button>
+            <button onclick="rotateCube('X', 5)">Rotar X (+5°)</button>
+            <button onclick="rotateCube('Y', 5)">Rotar Y (+5°)</button>
+            <button onclick="rotateCube('Z', 5)">Rotar Z (+5°)</button>
+        </div>
+        <br>
+
+        <div style="border: 1px solid #ccc; padding: 10px; margin-top: 10px;">
+            <label><strong>Prisma Triangular (Giro Continuo 3D):</strong></label>
+            <button onclick="drawPrismEstatico()" style="background-color: #28a745; color: white; font-weight: bold;">Dibujar Estático</button>
+            <button onclick="girarPrismaZ(-1)" style="background-color: #e2f0d9;">Girar (z) Izq</button>
+            <button onclick="girarPrismaZ(1)"  style="background-color: #e2f0d9;">Girar (z) Der</button>
+            <button onclick="girarPrismaY(-1)" style="background-color: #fff2cc;">Girar (y) Izq</button>
+            <button onclick="girarPrismaY(1)"  style="background-color: #fff2cc;">Girar (y) Der</button>
+            <button onclick="girarPrismaX(-1)" style="background-color: #fce4d6;">Girar (x) Izq</button>
+            <button onclick="girarPrismaX(1)"  style="background-color: #fce4d6;">Girar (x) Der</button>
+            <button onclick="detenerGiroPrisma()" style="background-color: #ffd1d8;">Detener Giro</button>
+        </div>
+        <br>
         <div>
             <label>Línea de punto A a B</label>
             <input type="text" id="x1" placeholder="X1" style="width: 40px;">

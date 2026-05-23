@@ -4,12 +4,64 @@ const ctx = canvas.getContext('2d');
 // --- VARIABLES GLOBALES ---
 let idReloj = null;
 let idGiro3D = null;
+let idGiroPrisma = null; // Intervalo para la animación continua del prisma
 let hManual, mManual, sManual; 
 
 // Ángulos para la rotación de la estrella
 let anguloX = 0, anguloY = 0, anguloZ = 0;
 let direccionGiro = 1;
 let ejeActual = 'Z';
+
+// Ángulos y controles para la rotación del Prisma Triangular
+let anguloPrismaX = 0, anguloPrismaY = 0, anguloPrismaZ = 0;
+let dirGiroPrisma = 1;
+let ejePrismaActual = 'Y';
+
+// --- CONFIGURACIÓN Y VARIABLES DEL CUBO 3D ---
+const size = 80;
+const half = size / 2;
+
+// Vértices del cubo (8 puntos en el espacio 3D coordinados con el origen)
+let cubeVertices = [
+    { x: -half, y: -half, z: -half }, // 0
+    { x:  half, y: -half, z: -half }, // 1
+    { x:  half, y:  half, z: -half }, // 2
+    { x: -half, y:  half, z: -half }, // 3
+    { x: -half, y: -half, z:  half }, // 4
+    { x:  half, y: -half, z:  half }, // 5
+    { x:  half, y:  half, z:  half }, // 6
+    { x: -half, y:  half, z:  half }  // 7
+];
+
+// Caras del cubo con sus respectivos índices de vértices y color de relleno
+const cubeFaces = [
+    { indices: [0, 1, 2, 3], color: 'red'    }, // Frente (z-)
+    { indices: [5, 4, 7, 6], color: 'blue'   }, // Atrás  (z+)
+    { indices: [4, 0, 3, 7], color: 'green'  }, // Izquierda
+    { indices: [1, 5, 6, 2], color: 'yellow' }, // Derecha
+    { indices: [4, 5, 1, 0], color: 'orange' }, // Abajo
+    { indices: [3, 2, 6, 7], color: 'purple' }  // Arriba
+];
+
+// --- CONFIGURACIÓN Y VARIABLES DEL PRISMA TRIANGULAR 3D ---
+const originalPrismVertices = [
+    // Triángulo Frontal (z = -half)
+    { x: 0,      y:  half, z: -half }, // 0: Punta arriba frente
+    { x: -half,  y: -half, z: -half }, // 1: Abajo izquierda frente
+    { x:  half,  y: -half, z: -half }, // 2: Abajo derecha frente
+    // Triángulo Trasero (z = half)
+    { x: 0,      y:  half, z:  half }, // 3: Punta arriba atrás
+    { x: -half,  y: -half, z:  half }, // 4: Abajo izquierda atrás
+    { x:  half,  y: -half, z:  half }  // 5: Abajo derecha atrás
+];
+
+const prismFaces = [
+    { indices: [0, 1, 2],    color: '#ff5733' }, // Triángulo de enfrente
+    { indices: [5, 4, 3],    color: '#33ff57' }, // Triángulo de atrás
+    { indices: [0, 2, 5, 3], color: '#3357ff' }, // Lateral derecha
+    { indices: [1, 0, 3, 4], color: '#f3ff33' }, // Lateral izquierda
+    { indices: [1, 4, 5, 2], color: '#9c27b0' }  // Base inferior plana
+];
 
 // --- FUNCIONES DE DIBUJO BÁSICO ---
 function drawPoint(x, y, radius = 3, color = 'red') {
@@ -90,13 +142,13 @@ function clearCanvas() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 }
 
-// Función para limpiar pantalla y RESETEAR ángulos de la estrella
+// Función para limpiar pantalla y RESETEAR ángulos de TODO lo animable
 function limpiarTodo() {
     detenerReloj();
     detenerGiro3D();
-    anguloX = 0;
-    anguloY = 0;
-    anguloZ = 0;
+    detenerGiroPrisma();
+    anguloX = 0; anguloY = 0; anguloZ = 0;
+    anguloPrismaX = 0; anguloPrismaY = 0; anguloPrismaZ = 0;
     clearCanvas();
     dibujarPlanoCartesiano();
 }
@@ -129,7 +181,6 @@ function dibujarPlanoCartesiano() {
 }
 
 // --- FUNCIONES ESPECIALES ---
-
 function drawLineFromAtoB() {
     const xCenter = canvas.width / 2;
     const yCenter = canvas.height / 2;
@@ -141,8 +192,7 @@ function drawLineFromAtoB() {
     drawLine(xCenter + x1, yCenter + y1, xCenter + x2, yCenter + y2);
 }
 
-// --- LÓGICA ESTRELLA 3D ---
-
+// --- LÓGICA ESTRELLA ---
 function drawStar(ax = 0, ay = 0, az = 0) {
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
@@ -150,13 +200,10 @@ function drawStar(ax = 0, ay = 0, az = 0) {
     const largoEje = 250; 
 
     function proyectar3D(x, y, z) {
-        // Rotación en X
         let y1 = y * Math.cos(ax) - z * Math.sin(ax);
         let z1 = y * Math.sin(ax) + z * Math.cos(ax);
-        // Rotación en Y
         let x2 = x * Math.cos(ay) + z1 * Math.sin(ay);
         let z2 = -x * Math.sin(ay) + z1 * Math.cos(ay);
-        // Rotación en Z
         let x3 = x2 * Math.cos(az) - y1 * Math.sin(az);
         let y3 = x2 * Math.sin(az) + y1 * Math.cos(az);
         
@@ -183,7 +230,6 @@ function drawStar(ax = 0, ay = 0, az = 0) {
 }
 
 // --- CONTROLES DE ANIMACIÓN ESTRELLA ---
-
 function girarX(dir) { ejeActual = 'X'; direccionGiro = dir; iniciarGiro3D(); }
 function girarY(dir) { ejeActual = 'Y'; direccionGiro = dir; iniciarGiro3D(); }
 function girarZ(dir) { ejeActual = 'Z'; direccionGiro = dir; iniciarGiro3D(); }
@@ -191,6 +237,7 @@ function girarZ(dir) { ejeActual = 'Z'; direccionGiro = dir; iniciarGiro3D(); }
 function iniciarGiro3D() {
     if (idGiro3D) clearInterval(idGiro3D);
     detenerReloj(); 
+    detenerGiroPrisma();
     idGiro3D = setInterval(() => {
         clearCanvas();
         dibujarPlanoCartesiano();
@@ -212,8 +259,143 @@ function drawStarEstatica() {
     drawStar(0, 0, 0);
 }
 
-// --- CIRCULO MATH ---
+// --- LÓGICA DE TRANSFORMACIÓN MATEMÁTICA INTERNA DEL ENTORNO ---
+function projectCube3D(vertex, cx, cy) {
+    return {
+        x: cx + vertex.x,
+        y: cy - vertex.y, // Mantiene la inversión matemática nativa del eje Y
+        z: vertex.z
+    };
+}
 
+function rotatePoint3D(p, cx, cy, cz, axis, angleDeg) {
+    const rad = angleDeg * Math.PI / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    
+    let x = p.x - cx;
+    let y = p.y - cy;
+    let z = p.z - cz;
+    
+    let xRot, yRot, zRot;
+    
+    if (axis === 'Z') {
+        xRot = x * cos - y * sin;
+        yRot = x * sin + y * cos;
+        zRot = z;
+    } else if (axis === 'X') {
+        xRot = x;
+        yRot = y * cos - z * sin;
+        zRot = y * sin + z * cos;
+    } else { // Eje 'Y'
+        xRot = x * cos + z * sin;
+        yRot = y;
+        zRot = -x * sin + z * cos;
+    }
+    
+    return {
+        x: xRot + cx,
+        y: yRot + cy,
+        z: zRot + cz
+    };
+}
+
+// --- LÓGICA PROPIA DEL CUBO 3D ---
+function drawCube() {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    
+    detenerReloj();
+    detenerGiro3D();
+    detenerGiroPrisma();
+    clearCanvas();
+    dibujarPlanoCartesiano();
+    
+    const facesToDraw = cubeFaces.map(face => {
+        const projected = face.indices.map(i => projectCube3D(cubeVertices[i], cx, cy));
+        const avgZ = projected.reduce((sum, p) => sum + p.z, 0) / projected.length;
+        return { face, projected, avgZ };
+    });
+    
+    facesToDraw.sort((a, b) => b.avgZ - a.avgZ);
+    
+    for (const { face, projected } of facesToDraw) {
+        const points2D = projected.map(p => ({ x: p.x, y: p.y }));
+        drawPolygon(points2D, face.color, 'black', 1);
+    }
+}
+
+function rotateCube(axis, angle) {
+    const cx = 0, cy = 0, cz = 0;
+    cubeVertices = cubeVertices.map(v => rotatePoint3D(v, cx, cy, cz, axis, angle));
+    drawCube();
+}
+
+// --- LÓGICA DEL PRISMA TRIANGULAR (6 BOTONES DE GIRO CONTINUO) ---
+function drawPrism(ax = 0, ay = 0, az = 0) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    
+    // 1. Rotar los vértices mapeados según los ángulos actuales
+    let rotatedVertices = originalPrismVertices.map(v => {
+        let pX = rotatePoint3D(v, 0, 0, 0, 'X', ax * (180 / Math.PI));
+        let pY = rotatePoint3D(pX, 0, 0, 0, 'Y', ay * (180 / Math.PI));
+        return rotatePoint3D(pY, 0, 0, 0, 'Z', az * (180 / Math.PI));
+    });
+
+    // 2. Calcular la profundidad media Z de cada cara para el Algoritmo del Pintor
+    const facesToDraw = prismFaces.map(face => {
+        const projected = face.indices.map(i => projectCube3D(rotatedVertices[i], cx, cy));
+        const avgZ = projected.reduce((sum, p) => sum + p.z, 0) / projected.length;
+        return { face, projected, avgZ };
+    });
+    
+    // 3. Ordenamiento por profundidad (Z-Sorting back-to-front)
+    facesToDraw.sort((a, b) => b.avgZ - a.avgZ);
+    
+    // 4. Dibujar polígonos rellenos ordenados
+    for (const { face, projected } of facesToDraw) {
+        const points2D = projected.map(p => ({ x: p.x, y: p.y }));
+        drawPolygon(points2D, face.color, 'black', 1.5);
+    }
+}
+
+function girarPrismaX(dir) { ejePrismaActual = 'X'; dirGiroPrisma = dir; iniciarGiroPrisma(); }
+function girarPrismaY(dir) { ejePrismaActual = 'Y'; dirGiroPrisma = dir; iniciarGiroPrisma(); }
+function girarPrismaZ(dir) { ejePrismaActual = 'Z'; dirGiroPrisma = dir; iniciarGiroPrisma(); }
+
+function iniciarGiroPrisma() {
+    if (idGiroPrisma) clearInterval(idGiroPrisma);
+    detenerReloj();
+    detenerGiro3D();
+    
+    idGiroPrisma = setInterval(() => {
+        clearCanvas();
+        dibujarPlanoCartesiano();
+        
+        if (ejePrismaActual === 'X') anguloPrismaX += (0.03 * dirGiroPrisma);
+        if (ejePrismaActual === 'Y') anguloPrismaY += (0.03 * dirGiroPrisma);
+        if (ejePrismaActual === 'Z') anguloPrismaZ += (0.03 * dirGiroPrisma);
+        
+        drawPrism(anguloPrismaX, anguloPrismaY, anguloPrismaZ);
+    }, 30);
+}
+
+function detenerGiroPrisma() {
+    if (idGiroPrisma) { clearInterval(idGiroPrisma); idGiroPrisma = null; }
+}
+
+function drawPrismEstatico() {
+    detenerReloj();
+    detenerGiro3D();
+    detenerGiroPrisma();
+    anguloPrismaX = 0; anguloPrismaY = 0; anguloPrismaZ = 0;
+    clearCanvas();
+    dibujarPlanoCartesiano();
+    drawPrism(0, 0, 0);
+}
+
+// --- CÍRCULO MATH ---
 function drawCircleWithMath() {
     for (let i = 0; i < 360; i += 10) {
         drawLineFromCircleWithDegrees(i, 'red', 2);
@@ -233,7 +415,6 @@ function drawLineFromCircleWithDegrees(degrees, color = 'red', width = 2) {
 }
 
 // --- RELOJES ---
-
 function dibujarRelojPersonalizado() {
     const totalPasos = parseInt(document.getElementById('numDivisiones').value) || 12;
     let pasoActual = 0;
@@ -243,6 +424,7 @@ function dibujarRelojPersonalizado() {
 
     detenerReloj();
     detenerGiro3D();
+    detenerGiroPrisma();
 
     idReloj = setInterval(() => {
         clearCanvas();
@@ -279,6 +461,7 @@ function dibujarRelojPersonalizado() {
 function iniciarRelojFuncional() {
     detenerReloj();
     detenerGiro3D();
+    detenerGiroPrisma();
     idReloj = setInterval(() => {
         const ahora = new Date();
         dibujarEstructuraReloj(canvas.width / 2, canvas.height / 2, 180);
@@ -304,6 +487,7 @@ function iniciarRelojManual() {
 
     detenerReloj();
     detenerGiro3D();
+    detenerGiroPrisma();
     idReloj = setInterval(() => {
         sManual++;
         if (sManual >= 60) { sManual = 0; mManual++; }
@@ -359,6 +543,7 @@ function dibujarEstructuraReloj(cx, cy, r) {
     ctx.stroke();
 }
 
+// Función auxiliar para renderizar las manecillas
 function dibujarManecilla(cx, cy, angulo, longitud, grosor, color) {
     ctx.strokeStyle = color;
     ctx.lineWidth = grosor;
