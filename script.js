@@ -359,7 +359,44 @@ function drawPrism(ax = 0, ay = 0, az = 0) {
         drawPolygon(points2D, face.color, 'black', 1.5);
     }
 }
+function convexHull2D(points) {
+    if (points.length < 3) return points;
 
+    let hull = [];
+    let leftMost = 0;
+
+    for (let i = 1; i < points.length; i++) {
+        if (points[i].x < points[leftMost].x) {
+            leftMost = i;
+        }
+    }
+
+    let p = leftMost;
+
+    do {
+        hull.push(points[p]);
+
+        let q = (p + 1) % points.length;
+
+        for (let r = 0; r < points.length; r++) {
+
+            const cross =
+                (points[q].x - points[p].x) *
+                (points[r].y - points[p].y) -
+                (points[q].y - points[p].y) *
+                (points[r].x - points[p].x);
+
+            if (cross < 0) {
+                q = r;
+            }
+        }
+
+        p = q;
+
+    } while (p !== leftMost);
+
+    return hull;
+}
 function girarPrismaX(dir) { ejePrismaActual = 'X'; dirGiroPrisma = dir; iniciarGiroPrisma(); }
 function girarPrismaY(dir) { ejePrismaActual = 'Y'; dirGiroPrisma = dir; iniciarGiroPrisma(); }
 function girarPrismaZ(dir) { ejePrismaActual = 'Z'; dirGiroPrisma = dir; iniciarGiroPrisma(); }
@@ -394,7 +431,114 @@ function drawPrismEstatico() {
     dibujarPlanoCartesiano();
     drawPrism(0, 0, 0);
 }
+function drawPrismShadow() {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    
+    // Detener animaciones en curso
+    detenerReloj();
+    detenerGiro3D();
+    detenerGiroPrisma();
+    
+    clearCanvas();
+    dibujarPlanoCartesiano();
 
+    
+    const light = {
+    x: -250,
+    y: 350,
+    z: 400
+};
+
+const groundY = -150;
+
+    // 2. Rotar los vértices mapeados según los ángulos actuales
+    let rotatedVertices = originalPrismVertices.map(v => {
+        let pX = rotatePoint3D(v, 0, 0, 0, 'X', anguloPrismaX * (180 / Math.PI));
+        let pY = rotatePoint3D(pX, 0, 0, 0, 'Y', anguloPrismaY * (180 / Math.PI));
+        return rotatePoint3D(pY, 0, 0, 0, 'Z', anguloPrismaZ * (180 / Math.PI));
+    });
+
+    // 3. Proyectar cada vértice rotado en el plano horizontal (suelo)
+    const shadowPts = rotatedVertices.map(v => {
+        const dy = v.y - light.y;
+        if (Math.abs(dy) < 0.001) return null;
+        const t = (groundY - light.y) / dy;
+        if (t < 0) return null;
+        
+        const sx = light.x + t * (v.x - light.x);
+        const sz = light.z + t * (v.z - light.z);
+        
+        // Fórmula de perspectiva oblicua para el piso
+        return {
+            x: cx + sx + sz * 0.3,
+            y: (cy - groundY) - sz * 0.2
+        };
+    }).filter(p => p !== null);
+
+    if (shadowPts.length >= 3) {
+
+    const hull = convexHull2D(shadowPts);
+
+    ctx.save();
+
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
+    ctx.shadowBlur = 18;
+
+    const grad = ctx.createLinearGradient(
+        hull[0].x,
+        hull[0].y,
+        hull[hull.length - 1].x,
+        hull[hull.length - 1].y
+    );
+
+    grad.addColorStop(0, "rgba(0,0,0,0.55)");
+    grad.addColorStop(1, "rgba(0,0,0,0.15)");
+
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.moveTo(hull[0].x, hull[0].y);
+
+    for (let i = 1; i < hull.length; i++) {
+        ctx.lineTo(hull[i].x, hull[i].y);
+    }
+
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+}
+    // 5. Dibujar el Sol (indicador de la fuente de luz)
+    const lightCanvasX = Math.max(8, Math.min(canvas.width - 8, cx + light.x));
+    const lightCanvasY = Math.max(8, Math.min(canvas.height - 8, cy - light.y));
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(lightCanvasX, lightCanvasY, 7, 0, Math.PI * 2);
+    ctx.fillStyle = 'yellow';
+    ctx.fill();
+    ctx.strokeStyle = 'orange';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    
+    const facesToDraw = prismFaces.map(face => {
+         
+        const projected = face.indices.map(i => projectCube3D(rotatedVertices[i], cx, cy));
+        const avgZ = projected.reduce((sum, p) => sum + p.z, 0) / projected.length;
+        return { face, projected, avgZ };
+    });
+    
+    // Ordenamiento por profundidad (Algoritmo del Pintor)
+    facesToDraw.sort((a, b) => b.avgZ - a.avgZ);
+    
+    // Renderizar las caras del prisma sobre la sombra
+    for (const { face, projected } of facesToDraw) {
+        const points2D = projected.map(p => ({ x: p.x, y: p.y }));
+        drawPolygon(points2D, face.color, 'black', 1.5);
+    }
+}
 // --- CÍRCULO MATH ---
 function drawCircleWithMath() {
     for (let i = 0; i < 360; i += 10) {
